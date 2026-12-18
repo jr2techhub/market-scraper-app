@@ -236,3 +236,47 @@
     padding: 24px;
   }
 }
+
+// --- MVP form validation styles ---
+.auth-form {
+  .input-error {
+    border-color: #ef4444 !important;
+  }
+
+  .field-error {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #ef4444;
+  }
+
+  .password-strength {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+
+    .strength-bars {
+      display: flex;
+      gap: 4px;
+
+      .bar {
+        width: 32px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--border-color);
+        transition: background 0.2s ease;
+
+        &.level-1 { background: #ef4444; }
+        &.level-2 { background: #f59e0b; }
+        &.level-3 { background: #3b82f6; }
+        &.level-4 { background: #10b981; }
+      }
+    }
+
+    .strength-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  }
+}

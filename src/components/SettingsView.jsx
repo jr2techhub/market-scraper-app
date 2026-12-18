@@ -1,7 +1,50 @@
-import { User, Mail, Key, Bell, Shield } from 'lucide-react';
+import { useState } from 'react';
+import { User, Mail, Key, Bell, Shield, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import './SettingsView.scss';
 
-const SettingsView = ({ user }) => {
+const SettingsView = () => {
+  const { user, updateProfile, changePassword, loading } = useAuth();
+  const [profile, setProfile] = useState({ name: user?.name || '', email: user?.email || '' });
+  const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' });
+  const [profileMsg, setProfileMsg] = useState(null);
+  const [pwdMsg, setPwdMsg] = useState(null);
+  const [notifications, setNotifications] = useState(() => ({
+    errors: true,
+    weekly: false,
+    product: false,
+  }));
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setProfileMsg(null);
+    const result = await updateProfile(profile);
+    setProfileMsg(
+      result.success
+        ? { type: 'success', text: 'Profile saved successfully' }
+        : { type: 'error', text: result.error }
+    );
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwdMsg(null);
+    if (pwd.next !== pwd.confirm) {
+      setPwdMsg({ type: 'error', text: 'New passwords do not match' });
+      return;
+    }
+    const result = await changePassword(pwd.current, pwd.next);
+    if (result.success) {
+      setPwd({ current: '', next: '', confirm: '' });
+      setPwdMsg({ type: 'success', text: 'Password updated successfully' });
+    } else {
+      setPwdMsg({ type: 'error', text: result.error });
+    }
+  };
+
+  const toggleNotification = (key) =>
+    setNotifications((prev) => ({ ...prev, [key]: !prev[key] }));
+
   return (
     <div className="settings-view">
       <div className="page-header">
@@ -16,17 +59,34 @@ const SettingsView = ({ user }) => {
             <User size={20} />
             <h3 className="card-title">Profile Information</h3>
           </div>
-          <div className="card-content">
+          <form className="card-content" onSubmit={handleSaveProfile}>
+            {profileMsg && (
+              <div className={profileMsg.type === 'success' ? 'success-message' : 'error-message'}>
+                {profileMsg.type === 'success' && <CheckCircle2 size={16} />} {profileMsg.text}
+              </div>
+            )}
             <div className="form-group">
               <label>Full Name</label>
-              <input type="text" defaultValue={user?.name || 'Demo User'} />
+              <input
+                type="text"
+                value={profile.name}
+                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                required
+              />
             </div>
             <div className="form-group">
               <label>Email Address</label>
-              <input type="email" defaultValue={user?.email || 'demo@example.com'} />
+              <input
+                type="email"
+                value={profile.email}
+                onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                required
+              />
             </div>
-            <button className="btn btn-primary">Save Changes</button>
-          </div>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Saving...' : 'Save Changes'}
+            </button>
+          </form>
         </div>
 
         {/* Security Section */}
@@ -35,52 +95,50 @@ const SettingsView = ({ user }) => {
             <Shield size={20} />
             <h3 className="card-title">Security</h3>
           </div>
-          <div className="card-content">
+          <form className="card-content" onSubmit={handleChangePassword}>
+            {pwdMsg && (
+              <div className={pwdMsg.type === 'success' ? 'success-message' : 'error-message'}>
+                {pwdMsg.text}
+              </div>
+            )}
             <div className="form-group">
               <label>Current Password</label>
-              <input type="password" placeholder="••••••••" />
+              <input
+                type="password"
+                value={pwd.current}
+                onChange={(e) => setPwd({ ...pwd, current: e.target.value })}
+                placeholder="••••••••"
+                required
+                autoComplete="current-password"
+              />
             </div>
             <div className="form-group">
               <label>New Password</label>
-              <input type="password" placeholder="••••••••" />
+              <input
+                type="password"
+                value={pwd.next}
+                onChange={(e) => setPwd({ ...pwd, next: e.target.value })}
+                placeholder="Minimum 6 characters"
+                required
+                minLength={6}
+                autoComplete="new-password"
+              />
             </div>
             <div className="form-group">
               <label>Confirm New Password</label>
-              <input type="password" placeholder="••••••••" />
+              <input
+                type="password"
+                value={pwd.confirm}
+                onChange={(e) => setPwd({ ...pwd, confirm: e.target.value })}
+                placeholder="••••••••"
+                required
+                autoComplete="new-password"
+              />
             </div>
-            <button className="btn btn-primary">Update Password</button>
-          </div>
-        </div>
-
-        {/* API Keys Section */}
-        <div className="settings-card">
-          <div className="card-header">
-            <Key size={20} />
-            <h3 className="card-title">API Keys</h3>
-          </div>
-          <div className="card-content">
-            <div className="api-key-item">
-              <div className="key-info">
-                <span className="key-name">Production Key</span>
-                <code className="key-value">sk_live_••••••••••••••••</code>
-              </div>
-              <div className="key-actions">
-                <button className="btn-icon-small">Copy</button>
-                <button className="btn-icon-small danger">Revoke</button>
-              </div>
-            </div>
-            <div className="api-key-item">
-              <div className="key-info">
-                <span className="key-name">Development Key</span>
-                <code className="key-value">sk_test_••••••••••••••••</code>
-              </div>
-              <div className="key-actions">
-                <button className="btn-icon-small">Copy</button>
-                <button className="btn-icon-small danger">Revoke</button>
-              </div>
-            </div>
-            <button className="btn btn-secondary">Generate New Key</button>
-          </div>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Updating...' : 'Update Password'}
+            </button>
+          </form>
         </div>
 
         {/* Notifications Section */}
@@ -90,36 +148,20 @@ const SettingsView = ({ user }) => {
             <h3 className="card-title">Notifications</h3>
           </div>
           <div className="card-content">
-            <div className="toggle-item">
-              <div className="toggle-label">
-                <span className="toggle-title">Email Notifications</span>
-                <span className="toggle-description">Receive email updates about your scraping jobs</span>
-              </div>
-              <label className="toggle-switch">
-                <input type="checkbox" defaultChecked />
-                <span className="toggle-slider"></span>
+            {[
+              { key: 'errors', label: 'Scrape failure alerts', },
+              { key: 'weekly', label: 'Weekly summary report', icon: Mail },
+              { key: 'product', label: 'Product updates', icon: Key },
+            ].map(({ key, label }) => (
+              <label key={key} className="toggle-row">
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={notifications[key]}
+                  onChange={() => toggleNotification(key)}
+                />
               </label>
-            </div>
-            <div className="toggle-item">
-              <div className="toggle-label">
-                <span className="toggle-title">Error Alerts</span>
-                <span className="toggle-description">Get notified when scraping fails</span>
-              </div>
-              <label className="toggle-switch">
-                <input type="checkbox" defaultChecked />
-                <span className="toggle-slider"></span>
-              </label>
-            </div>
-            <div className="toggle-item">
-              <div className="toggle-label">
-                <span className="toggle-title">Weekly Reports</span>
-                <span className="toggle-description">Receive weekly summary reports</span>
-              </div>
-              <label className="toggle-switch">
-                <input type="checkbox" />
-                <span className="toggle-slider"></span>
-              </label>
-            </div>
+            ))}
           </div>
         </div>
       </div>

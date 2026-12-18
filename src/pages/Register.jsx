@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Zap, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { passwordStrength } from '../utils/validators';
 import './Auth.scss';
 
 const Register = () => {
@@ -14,15 +15,32 @@ const Register = () => {
     password: '',
     confirmPassword: '',
   });
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const validateForm = () => {
+    const errors = {};
+    if (!formData.name || formData.name.trim().length < 2) {
+      errors.name = 'Name must be at least 2 characters';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(formData.email.trim())) {
+      errors.email = 'Please enter a valid email address';
+    }
+    if (formData.password.length < 6) {
+      errors.password = 'Password must be at least 6 characters';
+    }
+    if (formData.password !== formData.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match';
+    }
+    return errors;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     clearError();
 
-    if (formData.password !== formData.confirmPassword) {
-      // Handle password mismatch
-      return;
-    }
+    const errors = validateForm();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     const result = await register(formData.name, formData.email, formData.password);
     if (result.success) {
@@ -35,8 +53,12 @@ const Register = () => {
       ...formData,
       [e.target.name]: e.target.value,
     });
+    setFieldErrors((prev) => ({ ...prev, [e.target.name]: undefined }));
     clearError();
   };
+
+  const strength = passwordStrength(formData.password);
+  const strengthLabels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
   return (
     <div className="auth-page">
@@ -71,8 +93,10 @@ const Register = () => {
                   placeholder="John Doe"
                   required
                   autoComplete="name"
+                  className={fieldErrors.name ? 'input-error' : ''}
                 />
               </div>
+              {fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}
             </div>
 
             <div className="form-group">
@@ -88,8 +112,10 @@ const Register = () => {
                   placeholder="john@example.com"
                   required
                   autoComplete="email"
+                  className={fieldErrors.email ? 'input-error' : ''}
                 />
               </div>
+              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
             </div>
 
             <div className="form-group">
@@ -106,6 +132,7 @@ const Register = () => {
                   required
                   autoComplete="new-password"
                   minLength={6}
+                  className={fieldErrors.password ? 'input-error' : ''}
                 />
                 <button
                   type="button"
@@ -115,6 +142,17 @@ const Register = () => {
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
               </div>
+              {formData.password && (
+                <div className="password-strength">
+                  <div className="strength-bars">
+                    {[1, 2, 3, 4].map((i) => (
+                      <span key={i} className={`bar ${strength >= i ? `level-${strength}` : ''}`} />
+                    ))}
+                  </div>
+                  <span className="strength-label">{strengthLabels[strength]}</span>
+                </div>
+              )}
+              {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
             </div>
 
             <div className="form-group">
@@ -131,8 +169,10 @@ const Register = () => {
                   required
                   autoComplete="new-password"
                   minLength={6}
+                  className={fieldErrors.confirmPassword ? 'input-error' : ''}
                 />
               </div>
+              {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
             </div>
 
             <div className="form-options">
