@@ -1,7 +1,7 @@
 // Authentication Context for managing user state
 // Prepared for OAuth integration - currently using dummy authentication
 
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { authService } from '../services/authService';
 
 const AuthContext = createContext(null);
@@ -15,13 +15,15 @@ export const useAuth = () => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    // Check for existing session on mount
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
+  const [user, setUser] = useState(() => authService.restoreSession());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Keep a ref so async callbacks always see the current user id
+  const userRef = useRef(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const login = useCallback(async (email, password) => {
     setLoading(true);
@@ -29,7 +31,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const userData = await authService.login(email, password);
       setUser(userData);
-      localStorage.setItem('user', JSON.stringify(userData));
       return { success: true };
     } catch (err) {
       setError(err.message);
@@ -45,7 +46,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const userData = await authService.register(name, email, password);
       setUser(userData);
-      localStorage.setItem('user', JSON.stringify(userData));
       return { success: true };
     } catch (err) {
       setError(err.message);
@@ -58,7 +58,35 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(() => {
     authService.logout();
     setUser(null);
-    localStorage.removeItem('user');
+  }, []);
+
+  const updateProfile = useCallback(async (updates) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const userData = await authService.updateProfile(userRef.current?.id, updates);
+      setUser(userData);
+      return { success: true };
+    } catch (err) {
+      setError(err.message);
+      return { success: false, error: err.message };
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    setLoading(true);
+    setError(null);
+    try {
+      await authService.changePassword(userRef.current?.id, currentPassword, newPassword);
+      return { success: true };
+    } catch (err) {
+      setError(err.message);
+      return { success: false, error: err.message };
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const clearError = useCallback(() => {
@@ -73,6 +101,8 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateProfile,
+    changePassword,
     clearError,
   };
 
