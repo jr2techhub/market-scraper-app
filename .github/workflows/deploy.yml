@@ -3,8 +3,10 @@ name: Build and Deploy
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
 
 # Allow this job to clone the repo and create a page deployment
 permissions:
@@ -13,12 +15,8 @@ permissions:
   id-token: write
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     
     steps:
       - name: Checkout code
@@ -44,7 +42,19 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
-          
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    
+    # Solo se despliega en pushes a main/master (nunca desde PRs)
+    if: github.event_name == 'push'
+    
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
